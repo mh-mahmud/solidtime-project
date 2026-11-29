@@ -54,7 +54,6 @@ class OrganizationController extends Controller
         if ($request->getCurrency() !== null) {
             $organization->currency = $request->getCurrency();
         }
-        // Organizations that can not use billable rates can keep or remove the visibility for employees, but not enable it
         if ($request->getEmployeesCanSeeBillableRates() !== null && ($canUseBillableRates || ! $request->getEmployeesCanSeeBillableRates())) {
             $organization->employees_can_see_billable_rates = $request->getEmployeesCanSeeBillableRates();
         }
@@ -89,7 +88,9 @@ class OrganizationController extends Controller
         $organization->save();
 
         if ($oldBillableRate !== $organization->billable_rate) {
-            $billableRateService->updateTimeEntriesBillableRateForOrganization($organization);
+            // CHANGED: dispatch a background job instead of running the bulk UPDATE
+            // inside the request. Same response is returned to the client.
+            $billableRateService->dispatchRecalculationForOrganization($organization);
         }
 
         return new OrganizationResource($organization, true);

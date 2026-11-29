@@ -126,7 +126,6 @@ class ProjectController extends Controller
         $canUseBillableRates = $this->canUseBillableRates($organization);
         $project->name = $request->input('name');
         $project->color = $request->input('color');
-        // Organizations that can not use billable rates can keep or remove the billable flag, but not set it
         if ($canUseBillableRates || ! $request->boolean('is_billable')) {
             $project->is_billable = $request->boolean('is_billable');
         }
@@ -151,9 +150,11 @@ class ProjectController extends Controller
         $project->save();
 
         if ($oldBillableRate !== $project->billable_rate) {
-            $billableRateService->updateTimeEntriesBillableRateForProject($project);
+            // CHANGED: background job instead of synchronous bulk update.
+            $billableRateService->dispatchRecalculationForProject($project);
         }
         if ($clientIdChanged) {
+            // This is a cheap, indexed update — keep it synchronous.
             TimeEntry::query()
                 ->whereBelongsTo($organization, 'organization')
                 ->whereBelongsTo($project, 'project')

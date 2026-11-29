@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ExportFormat;
+use Illuminate\Database\QueryException;
 use App\Enums\TimeEntryType;
 use App\Exceptions\Api\FeatureIsNotAvailableInFreePlanApiException;
 use App\Exceptions\Api\OverlappingTimeEntryApiException;
@@ -615,15 +616,40 @@ class TimeEntryController extends Controller
             $this->checkPermission($organization, 'time-entries:create:all');
         }
 
-        // Lock the creation of running time entries per user, so that concurrent requests can not create more than one running time entry
+        // The cache lock is kept as a fast-path optimization: it prevents most
+        // concurrent requests from ever reaching the database constraint, which
+        // keeps the common case fast and avoids noisy QueryException logging.
+        // The partial unique index on (user_id) WHERE end IS NULL is the real
+        // guarantee — see the migration.
         $lock = $request->input('end') === null ? Cache::lock('time-entries:running:'.$member->user_id, 10) : null;
         $lock?->block(5);
 
         try {
             return $this->storeTimeEntry($organization, $member, $request);
+        } catch (QueryException $e) {
+            // Translate the DB-level unique violation into the same API error
+            // the application check produces today, so the response is unchanged.
+            if ($this->isRunningTimeEntryUniqueViolation($e)) {
+                throw new TimeEntryStillRunningApiException;
+            }
+            throw $e;
         } finally {
             $lock?->release();
         }
+    }
+
+    /**
+     * Detect a violation of the running-timer partial unique index.
+     */
+    private function isRunningTimeEntryUniqueViolation(QueryException $e): bool
+    {
+        // PostgreSQL SQLSTATE 23505 = unique_violation.
+        if (($e->errorInfo[0] ?? null) !== '23505') {
+            return false;
+        }
+        $message = $e->getMessage();
+
+        return str_contains($message, 'time_entries_one_running_per_user');
     }
 
     /**

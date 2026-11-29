@@ -93,7 +93,8 @@ class MemberController extends Controller
         $member->save();
 
         if ($oldBillableRate !== $member->billable_rate) {
-            $billableRateService->updateTimeEntriesBillableRateForMember($member);
+            // CHANGED: background job instead of synchronous bulk update.
+            $billableRateService->dispatchRecalculationForMember($member);
         }
 
         return new MemberResource($member);

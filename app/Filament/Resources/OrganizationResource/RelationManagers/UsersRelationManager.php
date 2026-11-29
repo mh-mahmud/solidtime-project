@@ -95,7 +95,7 @@ class UsersRelationManager extends RelationManager
 
                         if ($data['billable_rate'] !== $member->billable_rate) {
                             $member->billable_rate = $data['billable_rate'];
-                            app(BillableRateService::class)->updateTimeEntriesBillableRateForMember($member);
+                            app(BillableRateService::class)->dispatchRecalculationForMember($member);
                         }
 
                         $newRole = $data['role'] instanceof Role ? $data['role'] : Role::from($data['role']);

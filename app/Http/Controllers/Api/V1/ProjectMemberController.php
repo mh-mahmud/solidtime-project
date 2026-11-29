@@ -80,7 +80,7 @@ class ProjectMemberController extends Controller
         $projectMember->save();
 
         if ($projectMember->billable_rate !== null) {
-            $billableRateService->updateTimeEntriesBillableRateForProjectMember($projectMember);
+            $billableRateService->dispatchRecalculationForProjectMember($projectMember);
         }
 
         return new ProjectMemberResource($projectMember);
@@ -103,7 +103,7 @@ class ProjectMemberController extends Controller
         $projectMember->save();
 
         if ($oldBillableRate !== $projectMember->billable_rate) {
-            $billableRateService->updateTimeEntriesBillableRateForProjectMember($projectMember);
+            $billableRateService->dispatchRecalculationForProjectMember($projectMember);
         }
 
         return new ProjectMemberResource($projectMember);
@@ -127,9 +127,9 @@ class ProjectMemberController extends Controller
         $projectMember->delete();
 
         if ($hadBillableRate) {
-            $billableRateService->updateTimeEntriesBillableRateForMember($member);
-            $billableRateService->updateTimeEntriesBillableRateForProject($project);
-            $billableRateService->updateTimeEntriesBillableRateForOrganization($organization);
+            $billableRateService->dispatchRecalculationForMember($member);
+            $billableRateService->dispatchRecalculationForProject($project);
+            $billableRateService->dispatchRecalculationForOrganization($organization);
         }
 
         return response()
