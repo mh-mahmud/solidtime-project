@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Enums\Role;
+use App\Jobs\RecalculateBillableRatesJob;
 use App\Models\Member;
 use App\Models\Organization;
 use App\Models\Project;
@@ -31,6 +32,39 @@ class BillableRateService
 
         return $member->role !== Role::Employee->value || $organization->employees_can_see_billable_rates;
     }
+
+    // ---------------------------------------------------------------------
+    // Public dispatch methods — called from controllers and Filament.
+    // These replace the old synchronous bulk updates.
+    // ---------------------------------------------------------------------
+
+    public function dispatchRecalculationForOrganization(Organization $organization): void
+    {
+        RecalculateBillableRatesJob::dispatch($organization->getKey());
+    }
+
+    public function dispatchRecalculationForProject(Project $project): void
+    {
+        RecalculateBillableRatesJob::dispatch($project->organization_id);
+    }
+
+    public function dispatchRecalculationForMember(Member $member): void
+    {
+        RecalculateBillableRatesJob::dispatch($member->organization_id);
+    }
+
+    public function dispatchRecalculationForProjectMember(ProjectMember $projectMember): void
+    {
+        RecalculateBillableRatesJob::dispatch($projectMember->project->organization_id);
+    }
+
+    // ---------------------------------------------------------------------
+    // Legacy synchronous update methods — kept because the job's chunk loop
+    // uses getBillableRateForTimeEntry(); these bulk UPDATE helpers are no
+    // longer called from request paths. If you prefer, you may delete them
+    // once nothing references them, but leaving them causes no harm and keeps
+    // the diff smaller.
+    // ---------------------------------------------------------------------
 
     public function updateTimeEntriesBillableRateForProjectMember(ProjectMember $projectMember): void
     {
@@ -124,7 +158,6 @@ class BillableRateService
             return null;
         }
         if ($timeEntry->project_id !== null) {
-            // Project member rate
             /** @var ProjectMember|null $projectMember */
             $projectMember = ProjectMember::query()
                 ->where('user_id', '=', $timeEntry->user_id)
@@ -134,14 +167,12 @@ class BillableRateService
                 return $projectMember->billable_rate;
             }
 
-            // Project rate
             /** @var Project|null $project */
             $project = Project::find($timeEntry->project_id);
             if ($project !== null && $project->billable_rate !== null) {
                 return $project->billable_rate;
             }
         }
-        // Member rate
         /** @var Member|null $member */
         $member = Member::query()
             ->where('user_id', '=', $timeEntry->user_id)
@@ -151,7 +182,6 @@ class BillableRateService
             return $member->billable_rate;
         }
 
-        // Organization rate
         /** @var Organization|null $organization */
         $organization = Organization::query()
             ->where('id', '=', $timeEntry->organization_id)
