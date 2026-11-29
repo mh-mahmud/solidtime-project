@@ -94,3 +94,24 @@ Step 1: Generate Passport keys
 
 bash
 ./vendor/bin/sail artisan passport:install
+
+
+
+
+
+
+
+
+
+
+
+fox@fox-ThinkPad-T580:~/phpapp/solidtime$ ./vendor/bin/sail artisan test --filter=RecalculateBillableRatesJobTest
+
+   PASS  Tests\Unit\Jobs\RecalculateBillableRatesJobTest
+  ✓ job recomputes rate from current db state not payload                                                                                                                        1.66s  
+  ✓ out of order jobs converge to current rate                                                                                                                                   0.13s  
+  ✓ duplicate job is idempotent                                                                                                                                                  0.10s  
+  ✓ ten dispatches in one minute create one unique job                                                                                                                           0.06s  
+
+  Tests:    4 passed (4 assertions)
+  Duration: 2.55s
