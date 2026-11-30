@@ -1,4 +1,4 @@
-Envobyte Assignment — Setup Log
+## Envobyte Assignment — Setup Log
 Environment
 OS: Ubuntu (ThinkPad T580), Docker + Docker Compose
 
